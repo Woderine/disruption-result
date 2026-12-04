@@ -14,3 +14,8 @@ current waveforms and no valid probability values.
 
 The viewer reads the selected member of a ZIP archive and decompresses it in
 the browser. The per-shot download is an ordinary CSV.
+
+The sidebar provides shot number, range, class, and alarm-result filters. Shot
+detail shows the stored probability threshold and first alarm, and uses the IP
+minimum-derivative time as the disruption reference. The 15 ms timely result
+matches the local review panel for this evaluation convention.
