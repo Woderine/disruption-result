@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>80 窗口模型逐炮回放</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, "Microsoft YaHei", sans-serif; color: #17283d; background: #f0f4f8; }
+    * { box-sizing: border-box; }
+    main { max-width: 1080px; margin: 36px auto; padding: 0 18px 24px; }
+    a { color: #095b91; }
+    h1 { margin: .55rem 0 .4rem; font-size: clamp(1.4rem, 4vw, 2rem); }
+    p { margin: .4rem 0 1rem; color: #48617a; }
+    section { background: #fff; border: 1px solid #d6e0ea; border-radius: 14px; padding: clamp(12px, 3vw, 22px); }
+    form, .links, .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    input, button { font: inherit; min-height: 42px; padding: 7px 12px; border: 1px solid #aebed1; border-radius: 6px; }
+    input[type=number] { width: 110px; margin-left: 5px; }
+    button { background: #f4f8fc; color: #17283d; cursor: pointer; }
+    button:disabled { opacity: .45; cursor: default; }
+    button[type=submit] { background: #145a81; border-color: #145a81; color: white; }
+    .links { margin-left: auto; }
+    #archives { display: inline-flex; flex-wrap: wrap; gap: 8px 12px; }
+    .legend { margin: 16px 0 0; }
+    .legend label, .legend button { cursor: pointer; }
+    .legend input { min-height: auto; margin-right: 5px; }
+    [aria-busy=true] { opacity: .62; }
+    svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+    svg text { fill: #415970; font-family: inherit; font-size: 15px; }
+    #cursor-values { font-variant-numeric: tabular-nums; margin: .3rem 0; min-height: 1.5em; }
+    #status { margin: .8rem 0 .2rem; min-height: 1.5em; }
+    #status[data-error] { color: #992f2f; }
+    @media (max-width: 600px) { main { margin: 16px auto; padding-inline: 8px; } .links { margin-left: 0; } }
+  </style>
+</head>
+<body>
+<main>
+  <a href="../../../">返回结果画廊</a>
+  <h1>80 窗口模型逐炮回放</h1>
+  <p id="coverage"></p>
+  <section>
+    <form id="controls">
+      <label>炮号<input id="shot" type="number" step="1" required disabled></label>
+      <button id="lookup" type="submit" disabled>查看</button>
+      <button id="previous" type="button" disabled>上一炮</button>
+      <button id="next" type="button" disabled>下一炮</button>
+      <div class="links"><a id="download" hidden download>下载本炮 CSV</a><span id="archives"></span></div>
+    </form>
+    <p id="status" role="status" aria-live="polite">正在读取炮号列表…</p>
+    <div class="legend">
+      <label style="color:#086ba9"><input type="checkbox" data-column="1" checked>IP</label>
+      <label style="color:#067560"><input type="checkbox" data-column="2" checked>CCIP</label>
+      <label style="color:#873496"><input type="checkbox" data-column="3" checked>80 模型概率</label>
+      <button id="reset" type="button">重置缩放</button>
+    </div>
+    <svg id="chart" viewBox="0 0 980 470" role="img" aria-label="IP、CCIP 和破裂概率的双纵轴图"></svg>
+    <p id="cursor-values">悬停查看数值，滚轮缩放时间轴。</p>
+  </section>
+</main>
+<script>
+"use strict";
+const byId = name => document.getElementById(name);
+const chart = byId("chart");
+const plot = {left: 88, right: 892, top: 38, bottom: 405};
+const colors = ["#086ba9", "#067560", "#873496"];
+const toggles = Array.from(document.querySelectorAll("[data-column]"));
+const defaultHint = "悬停查看数值，滚轮缩放时间轴。";
+let shots = [], archives = [], entries = [], cachedArchive = null;
+let rows = [], series = [], selection = -1, requestId = 0, view = null, downloadUrl = null;
+
+function addSvg(name, attrs, content, parent = chart) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
+  if (content !== undefined) element.textContent = content;
+  parent.append(element);
+  return element;
+}
+
+function showStatus(message, error = false) {
+  byId("status").textContent = message;
+  byId("status").toggleAttribute("data-error", error);
+}
+
+function parseCsv(text, shot) {
+  const lines = text.trimEnd().split(/\r?\n/);
+  if (lines.shift() !== "shot,time_ms,ip_ka,ccip_ka,probability") throw Error("CSV 列名与预期不一致");
+  let last = -Infinity;
+  return lines.map(line => {
+    const cells = line.split(",");
+    if (cells.length !== 5 || Number(cells[0]) !== shot) throw Error("CSV 数据行无效");
+    const values = cells.slice(1).map(value => value === "" ? NaN : Number(value));
+    if (!Number.isFinite(values[0]) || values[0] <= last) throw Error("时间轴无效");
+    last = values[0];
+    return values;
+  });
+}
+
+function svgX(time, [left, right]) {
+  return plot.left + (time - left) / (right - left) * (plot.right - plot.left);
+}
+
+function draw() {
+  chart.replaceChildren();
+  if (rows.length < 2) return;
+  const bounds = view || [rows[0][0], rows.at(-1)[0]];
+  let low = Infinity, high = -Infinity;
+  for (const row of rows) {
+    for (const column of [1, 2]) {
+      if (Number.isFinite(row[column])) {
+        low = Math.min(low, row[column]); high = Math.max(high, row[column]);
+      }
+    }
+  }
+  if (!Number.isFinite(low)) [low, high] = [0, 1];
+  const pad = Math.max(1, (high - low) * .04);
+  low -= pad; high += pad;
+  const width = plot.right - plot.left, height = plot.bottom - plot.top;
+  addSvg("rect", {x: plot.left, y: plot.top, width, height, fill: "#fbfcfe"});
+  for (let i = 0; i <= 5; i++) {
+    const y = plot.bottom - i * height / 5, x = plot.left + i * width / 5;
+    addSvg("line", {x1: plot.left, x2: plot.right, y1: y, y2: y, stroke: "#d9e3ee"});
+    addSvg("line", {x1: x, x2: x, y1: plot.top, y2: plot.bottom, stroke: "#d9e3ee"});
+    addSvg("text", {x: plot.left - 10, y: y + 5, "text-anchor": "end"}, (low + i * (high - low) / 5).toFixed(0));
+    addSvg("text", {x: plot.right + 10, y: y + 5}, (i / 5).toFixed(1));
+    addSvg("text", {x, y: plot.bottom + 25, "text-anchor": "middle"}, (bounds[0] + i * (bounds[1] - bounds[0]) / 5).toFixed(0));
+  }
+  addSvg("rect", {x: plot.left, y: plot.top, width, height, fill: "none", stroke: "#899db2"});
+  addSvg("text", {x: plot.left, y: 25}, "电流（kA）");
+  addSvg("text", {x: plot.right, y: 25, "text-anchor": "end"}, "破裂概率");
+  addSvg("text", {x: (plot.left + plot.right) / 2, y: 458, "text-anchor": "middle"}, "时间（ms）");
+  const defs = addSvg("defs", {});
+  const clip = addSvg("clipPath", {id: "plot-clip"}, undefined, defs);
+  addSvg("rect", {x: plot.left, y: plot.top, width, height}, undefined, clip);
+  for (const box of toggles) {
+    if (!box.checked) continue;
+    const column = Number(box.dataset.column);
+    let path = "", previousTime = -Infinity;
+    for (const [t, value] of series[column - 1]) {
+      const x = svgX(t, bounds);
+      const fraction = column === 3 ? value : (value - low) / (high - low);
+      const y = plot.bottom - height * fraction;
+      path += (t - previousTime <= 1.5 ? "L" : "M") + x.toFixed(2) + "," + y.toFixed(2);
+      previousTime = t;
+    }
+    addSvg("path", {d: path, fill: "none", stroke: colors[column - 1], "stroke-width": 1.65, "clip-path": "url(#plot-clip)"});
+  }
+}
+
+async function loadShot(shot) {
+  const index = shots.indexOf(shot);
+  if (index === -1) { showStatus("这炮没有回放记录。", true); return; }
+  const active = ++requestId;
+  const filename = "shot_" + shot + ".csv";
+  byId("shot").value = shot;
+  byId("download").hidden = true;
+  chart.setAttribute("aria-busy", "true");
+  showStatus("正在加载 #" + shot + "…");
+  try {
+    const [archiveIndex, offset, length] = entries[index];
+    const url = archives[archiveIndex];
+    let bytes;
+    if (cachedArchive?.url === url) {
+      bytes = cachedArchive.bytes.subarray(offset, offset + length);
+    } else {
+      const response = await fetch(url, {headers: {Range: "bytes=" + offset + "-" + (offset + length - 1)}});
+      if (!response.ok) throw Error("CSV 分卷读取失败");
+      const received = new Uint8Array(await response.arrayBuffer());
+      if (response.status === 206) {
+        bytes = received;
+      } else {
+        if (active === requestId) cachedArchive = {url, bytes: received};
+        bytes = received.subarray(offset, offset + length);
+      }
+    }
+    if (bytes.length !== length) throw Error("CSV 分卷数据不完整");
+    const blob = new Blob([bytes], {type: "text/csv;charset=utf-8"});
+    const csvBlob = await new Response(blob.stream().pipeThrough(new DecompressionStream("deflate-raw")),
+      {headers: {"Content-Type": "text/csv;charset=utf-8"}}).blob();
+    const data = parseCsv(await csvBlob.text(), shot);
+    if (active !== requestId) return;
+    rows = data; selection = index; view = null;
+    series = [1, 2, 3].map(column => rows.filter(row => Number.isFinite(row[column]))
+      .map(row => [row[0], row[column]]));
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+    downloadUrl = URL.createObjectURL(csvBlob);
+    byId("download").href = downloadUrl;
+    byId("download").download = filename;
+    byId("download").hidden = false;
+    byId("previous").disabled = index === 0;
+    byId("next").disabled = index === shots.length - 1;
+    byId("cursor-values").textContent = defaultHint;
+    const hasPrediction = series[2].length > 0;
+    showStatus("#" + shot + " · " + (hasPrediction ? "已加载" : "无有效概率窗口"));
+    history.replaceState(null, "", "#shot=" + shot);
+    draw();
+  } catch (error) {
+    if (active === requestId) { rows = []; series = []; draw(); showStatus(error.message, true); }
+  } finally {
+    if (active === requestId) chart.removeAttribute("aria-busy");
+  }
+}
+
+function pointerFraction(event) {
+  const rect = chart.getBoundingClientRect();
+  const x = (event.clientX - rect.left) * 980 / rect.width;
+  if (x < plot.left || x > plot.right) return null;
+  return (x - plot.left) / (plot.right - plot.left);
+}
+
+function nearby(samples, time) {
+  if (!samples.length) return NaN;
+  let lo = 0, hi = samples.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (samples[mid][0] < time) lo = mid + 1; else hi = mid;
+  }
+  if (lo > 0 && Math.abs(time - samples[lo - 1][0]) < Math.abs(samples[lo][0] - time)) lo--;
+  return Math.abs(samples[lo][0] - time) <= .55 ? samples[lo][1] : NaN;
+}
+chart.addEventListener("pointermove", event => {
+  const fraction = pointerFraction(event);
+  if (fraction === null || !rows.length) return;
+  const [low, high] = view || [rows[0][0], rows.at(-1)[0]];
+  const t = low + fraction * (high - low);
+  const [ip, ccip, p] = series.map(samples => nearby(samples, t));
+  const fmt = (value, places) => Number.isFinite(value) ? value.toFixed(places) : "—";
+  byId("cursor-values").textContent = fmt(t, 3) + " ms　IP " + fmt(ip, 2) + " kA　CCIP " +
+    fmt(ccip, 2) + " kA　概率 " + fmt(p, 4);
+});
+chart.addEventListener("pointerleave", () => { byId("cursor-values").textContent = defaultHint; });
+chart.addEventListener("wheel", event => {
+  const fraction = pointerFraction(event);
+  if (fraction === null || rows.length < 2) return;
+  event.preventDefault();
+  const minimum = rows[0][0], maximum = rows.at(-1)[0];
+  const [left, right] = view || [minimum, maximum];
+  const width = Math.min(maximum - minimum, Math.max(3, (right - left) * (event.deltaY > 0 ? 1.2 : .83)));
+  const start = Math.max(minimum, Math.min(maximum - width, left + fraction * (right - left - width)));
+  view = [start, start + width]; draw();
+}, {passive: false});
+const reset = () => { view = null; draw(); };
+chart.addEventListener("dblclick", reset);
+byId("reset").addEventListener("click", reset);
+for (const box of toggles) box.addEventListener("change", draw);
+byId("controls").addEventListener("submit", event => { event.preventDefault(); loadShot(Number(byId("shot").value)); });
+byId("previous").addEventListener("click", () => { if (selection > 0) loadShot(shots[selection - 1]); });
+byId("next").addEventListener("click", () => { if (selection >= 0 && selection + 1 < shots.length) loadShot(shots[selection + 1]); });
+
+(async () => {
+  try {
+    const response = await fetch("shots.json");
+    if (!response.ok) throw Error("炮号列表读取失败");
+    const manifest = await response.json();
+    shots = manifest.shots;
+    archives = manifest.archives;
+    entries = manifest.entries;
+    if (entries.length !== shots.length) throw Error("CSV 索引不完整");
+    byId("coverage").textContent = shots.length + " 炮　#" + shots[0] + "–#" + shots.at(-1) + "　按炮下载 CSV";
+    for (const [index, name] of archives.entries()) {
+      const link = document.createElement("a");
+      link.href = name; link.download = "";
+      link.textContent = archives.length === 1 ? "下载全部 CSV（ZIP）" : "下载 CSV 包 " + (index + 1);
+      byId("archives").append(link, " ");
+    }
+    byId("shot").disabled = false;
+    byId("lookup").disabled = false;
+    const query = Number(new URLSearchParams(location.hash.slice(1)).get("shot"));
+    await loadShot(shots.includes(query) ? query : 23103);
+  } catch (error) { showStatus(error.message, true); }
+})();
+</script>
+</body>
+</html>
