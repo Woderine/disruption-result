@@ -49,6 +49,9 @@ async function show() {
     const reports = new Map(data.reports.filter(r => r.id !== "baseline").map(r => [r.id, r]));
     const general = [...reports.values()].flatMap(r => [row(r.model, "全名单回放", r.all_shots), row(r.model, "申报的独立测试", r.declared_test)]);
     holder.replaceChildren(general.length ? displayTable(general) : node("p", "暂时没有公开的提交评分。"));
+    for (const ref of data.references ?? []) {
+        holder.append(node("h3", "参考结果"), node("p", ref.note), displayTable([row(ref.model, "既有测试回放", ref.all_shots)]));
+    }
     const comparisons = data.comparisons.filter(r => reports.has(r.left_id) && reports.has(r.right_id));
     if (comparisons.length) {
         holder.append(node("h3", "双方共同的独立测试"));

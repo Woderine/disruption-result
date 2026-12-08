@@ -1,0 +1,99 @@
+name: Request CQ evaluation
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: cq-request-${{ github.event.issue.number || 'manual' }}
+  cancel-in-progress: false
+
+jobs:
+  request:
+    if: >-
+      github.repository == 'Woderine/disruption-result' &&
+      ((github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.ref_name == 'main') ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.body == '/evaluate'))
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the submission and authorization
+        id: gate
+        if: github.event_name == 'issue_comment'
+        env:
+          PUBLIC_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+          import re
+          import sys
+          from urllib.request import Request, urlopen
+
+          repo = 'Woderine/disruption-result'
+          host = 'https://api.github.com/repos/' + repo
+          token = os.environ.pop('PUBLIC_TOKEN')
+          with open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8') as f:
+              event = json.load(f)
+          number = int(event['issue']['number'])
+
+          def get(path):
+              request = Request(host + path, headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json'})
+              with urlopen(request, timeout=25) as response:
+                  return json.load(response)
+
+          pr = get(f'/pulls/{number}')
+          if (pr['state'] != 'open' or pr['base']['ref'] != 'main' or not pr['title'].startswith('[评估]')
+                  or event['comment']['user']['id'] != pr['user']['id']):
+              sys.exit('Only the author of an open evaluation request can use /evaluate.')
+          if pr['author_association'] not in {'OWNER', 'MEMBER', 'COLLABORATOR'} and not any(
+              label['name'] == 'evaluation-ready' for label in pr['labels']
+          ):
+              sys.exit('A maintainer needs to add evaluation-ready first.')
+          files = get(f'/pulls/{number}/files?per_page=2')
+          if len(files) != 1 or files[0]['status'] != 'added' or not re.fullmatch(
+              r'evaluation/inbox/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.cqenc', files[0]['filename']
+          ):
+              sys.exit('Evaluation requests must add one encrypted submission file.')
+          with urlopen('https://raw.githubusercontent.com/' + repo + '/main/evaluation/results.json', timeout=25) as response:
+              state = next((s for s in json.load(response)['submissions'] if s['number'] == number), None)
+          if state and (state['state'] == 'scored' or (state['state'] == 'invalid' and state['revision'] == pr['head']['sha'])):
+              print('This submission has already been processed.')
+              sys.exit(0)
+          now = datetime.datetime.now(datetime.timezone.utc)
+          since = (now - datetime.timedelta(minutes=5)).strftime('%Y-%m-%dT%H:%M:%SZ')
+          recent = get(f'/issues/{number}/comments?since={since}&per_page=100')
+          if any(c['id'] < event['comment']['id'] and c['user']['id'] == pr['user']['id'] and c['body'] == '/evaluate'
+                 for c in recent):
+              print('An evaluation request was made in the last five minutes.')
+              sys.exit(0)
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              print('approved=true', file=f)
+          PY
+      - name: Start private scoring
+        if: github.event_name == 'workflow_dispatch' || steps.gate.outputs.approved == 'true'
+        env:
+          DISPATCH_TOKEN: ${{ secrets.CQ_EVALUATOR_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$DISPATCH_TOKEN" ]; then
+            echo 'Immediate triggering is not configured. The scheduled private scorer will still process approved submissions.'
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          from urllib.request import Request, urlopen
+
+          token = os.environ.pop('DISPATCH_TOKEN')
+          path = 'https://api.github.com/repos/Woderine/disruption-evaluator-private/actions/workflows/evaluate.yml/dispatches'
+          request = Request(path, method='POST', data=b'{"ref":"main"}', headers={
+              'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json'
+          })
+          with urlopen(request, timeout=25) as response:
+              print(f'Private scoring requested ({response.status}).')
+          PY
