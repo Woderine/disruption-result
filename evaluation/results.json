@@ -1,6 +1,50 @@
 {
   "protocol": "cq-evaluation-v1",
   "roster_shots": 4929,
+  "references": [
+    {
+      "id": "reference-e56",
+      "model": "本研究第 56 轮 · 关闭历史参考",
+      "all_shots": {
+        "coverage": {
+          "requested_shots": 4929,
+          "scored_shots": 739,
+          "complete_shots": 739,
+          "eligible_points": 3943977,
+          "scored_points": 536435,
+          "shot_range": [
+            21646,
+            23290
+          ]
+        },
+        "metrics": {
+          "events": {
+            "shots": 143,
+            "before_peak": 121,
+            "early16": 79,
+            "early32": 63,
+            "median_lead_ms": 38.0
+          },
+          "false_shots": 94,
+          "false_by_group": {
+            "low": {
+              "shots": 277,
+              "false_shots": 34
+            },
+            "middle": {
+              "shots": 282,
+              "false_shots": 36
+            },
+            "high": {
+              "shots": 180,
+              "false_shots": 24
+            }
+          }
+        }
+      },
+      "note": "既有 739 炮测试回放，选定前已查看这批测试结果。此行供参考，不参加独立测试排行。"
+    }
+  ],
   "reports": [],
   "comparisons": [],
   "submissions": [],
