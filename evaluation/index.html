@@ -15,6 +15,10 @@
   <main>
     <h1>电流急降预警评估</h1>
     <p class="intro">提交每炮逐毫秒的预测分数，按同一口径比较检出、提前量和误报。公开名单覆盖 4,929 炮。</p>
+    <div class="evaluation-actions">
+      <a class="action-button" href="https://github.com/Woderine/disruption-evaluator-private/actions/workflows/evaluate.yml">手动启动评估（维护者）</a>
+      <p>在 GitHub 点击「Run workflow」启动评分。同伴的提交获准后会自动评分，后台每半小时检查一次。</p>
+    </div>
     <nav aria-label="下载">
       <a download href="shots.csv">下载完整炮号</a>
       <a download href="prediction_template.csv">下载预测样表</a>
@@ -31,12 +35,11 @@
         <li>预测表每行填写炮号 <code>shot</code>、预测发出的时刻 <code>time_ms</code> 和未连续确认的分数 <code>alarm_score</code>。时刻为从放电零点起算的整数毫秒，范围 0–1999。分数为 0 到 1。缺失留空，也可以省略该行。</li>
         <li>如需独立测试对比，再填写炮号用途。<code>train</code> 表示参与训练，<code>development</code> 表示参与选模型或调参数，<code>test</code> 表示该炮独立留作测试，<code>unknown</code> 表示未知。未填写的炮按未知处理。各模型可以有不同划分。</li>
         <li>将工具、公钥和炮号文件放在同一目录。安装 Python 的 <code>cryptography</code> 包，再生成加密文件。省略 <code>--out</code> 可只检查格式。不提供用途表也能评估已覆盖的炮。</li>
-        <li>在你的 GitHub 分叉仓库中，只把生成的 <code>.cqenc</code> 文件加到 <code>evaluation/inbox/</code>，以 <code>[评估]</code> 开头的标题发起合并请求。公开仓库保存加密文件。协作者提交后会自动评分，其他提交在维护者批准后自动评分。无需合并请求即可评估。</li>
+        <li>在你的 GitHub 分叉仓库中，只把生成的 <code>.cqenc</code> 文件加到 <code>evaluation/inbox/</code>，以 <code>[评估]</code> 开头的标题发起合并请求。协作者提交后会自动评分，其他提交在维护者批准后自动评分。合并请求只需保持打开。</li>
       </ol>
       <pre><code>python -m pip install cryptography
 python prepare.py predictions.csv.gz --usage usage.csv --model "方法名称 v1" --out model-v1.cqenc</code></pre>
       <p><a href="https://github.com/Woderine/disruption-result/fork">创建分叉仓库</a>　<a href="https://github.com/Woderine/disruption-result/pulls">查看提交请求</a></p>
-      <p>评分任务每半小时检查新提交。维护者可以<a href="https://github.com/Woderine/disruption-evaluator-private/actions/workflows/evaluate.yml">打开评分任务</a>，点击「Run workflow」立即启动。</p>
     </section>
 
     <section aria-labelledby="results-title">

@@ -7,6 +7,11 @@ h1 { margin: .1em 0 .35em; font-size: clamp(1.8rem, 4vw, 3rem); letter-spacing: 
 h2 { margin-top: 1.8rem; }
 p, li { line-height: 1.65; }
 a { color: #075f4b; text-underline-offset: .17em; }
+.evaluation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-block: 1.1rem; }
+.evaluation-actions p { margin: 0; }
+.action-button { display: inline-block; padding: .55rem .85rem; border-radius: .35rem; background: #075f4b; color: white; font-weight: 650; text-decoration: none; }
+.action-button:hover { background: #064937; }
+.action-button:focus-visible { outline: .15rem solid #075f4b; outline-offset: .2rem; }
 nav { display: flex; flex-wrap: wrap; gap: .45rem 1.2rem; margin: 1.2rem 0; }
 li + li { margin-top: .45rem; }
 pre { overflow: auto; padding: .8rem 1rem; border: 1px solid #d5e5dd; border-radius: .35rem; background: white; }
