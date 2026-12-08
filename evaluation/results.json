@@ -74,5 +74,6 @@
     }
   ],
   "comparisons": [],
-  "submissions": []
+  "submissions": [],
+  "scoring_backend": "github-actions"
 }
