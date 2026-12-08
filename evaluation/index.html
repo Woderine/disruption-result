@@ -20,6 +20,7 @@
       <a download href="prediction_template.csv">下载预测样表</a>
       <a download href="usage_template.csv">下载炮号用途样表</a>
       <a download href="prepare.py">下载检查和加密工具</a>
+      <a download href="result.py">下载命令行查询工具</a>
       <a download href="public-key.pem">下载加密用公钥</a>
     </nav>
 
@@ -34,11 +35,14 @@
       <pre><code>python -m pip install cryptography
 python prepare.py predictions.csv.gz --usage usage.csv --model "方法名称 v1" --out model-v1.cqenc</code></pre>
       <p><a href="https://github.com/Woderine/disruption-result/fork">创建分叉仓库</a>　<a href="https://github.com/Woderine/disruption-result/pulls">查看提交请求</a></p>
+      <p>评分任务每半小时检查新提交。维护者可以<a href="https://github.com/Woderine/disruption-evaluator-private/actions/workflows/evaluate.yml">打开评分任务</a>，点击「Run workflow」立即启动。</p>
     </section>
 
     <section aria-labelledby="results-title">
       <h2 id="results-title">汇总结果</h2>
       <p>全名单回放显示模型覆盖了哪些数量的炮与有效预测点。独立测试使用提交者申报的测试炮。两两比较只用双方都声明为测试、且都有结果的同一炮和同一时刻。缺失不算未报警。</p>
+      <p>实际评分炮号范围显示本行纳入评分的最小和最大炮号，范围内可能有缺失。相邻一列给出实际评分炮数。</p>
+      <p>程序可直接读取<a href="results.json">公开汇总 JSON</a>。要按提交编号取回单份结果，可运行 <code>python result.py 12 --wait 2400</code>，将 <code>12</code> 换成该合并请求的编号。输出包含提交状态、汇总和已有的共同测试对比。</p>
       <p>评分在连续 5 个相邻毫秒的分数达到 0.5 时确认报警。检出率统计事先定义的严重急降事件。峰指实测电流下降最快的时刻。误报按至少有一次独立误报的炮数计，按烈度分组显示。提前量中位数只统计峰前检出的炮。</p>
       <div id="evaluation-results" aria-live="polite">正在读取结果…</div>
     </section>
