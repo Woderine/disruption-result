@@ -6,6 +6,8 @@
 
 这里共享破裂研究的公开结果图片。
 
+[预警评估](https://woderine.github.io/disruption-result/evaluation/)提供 4,929 炮的公开炮号清单、提交格式、加密工具和汇总结果。各模型可以使用自己的数据划分。
+
 **交互网页：[Woderine · histaux 逐时刻注意力](https://woderine.github.io/disruption-result/viewers/Woderine/histaux_fast10_attention/)**。支持选择目标炮、移动时间、点击历史炮查看预测与波形；画廊展开对应炮号后也有直接入口。
 
 首页以炮号列出结果，默认收起，支持全部、快炮、慢炮和未分类筛选。点击炮号后加载图片，可以选择左右来源及该炮的不同图片进行比较；点击图片可放大查看。**唯一匹配索引是炮号**，不要求双方图形格式、布局、分组、指标或模型相同。

@@ -1,0 +1,17 @@
+:root { color-scheme: light; font-family: system-ui, "Microsoft YaHei", sans-serif; color: #18302c; background: #f6faf8; }
+body { margin: 0; }
+header, main { max-width: 68rem; margin: auto; padding-inline: 1.25rem; }
+header { padding-block: 1.25rem; border-bottom: 1px solid #d5e5dd; }
+main { padding-block: 1.5rem 3rem; }
+h1 { margin: .1em 0 .35em; font-size: clamp(1.8rem, 4vw, 3rem); letter-spacing: -.03em; }
+h2 { margin-top: 1.8rem; }
+p, li { line-height: 1.65; }
+a { color: #075f4b; text-underline-offset: .17em; }
+nav { display: flex; flex-wrap: wrap; gap: .45rem 1.2rem; margin: 1.2rem 0; }
+li + li { margin-top: .45rem; }
+pre { overflow: auto; padding: .8rem 1rem; border: 1px solid #d5e5dd; border-radius: .35rem; background: white; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; background: white; font-size: .94rem; }
+th, td { padding: .6rem .7rem; border-bottom: 1px solid #e0ebe5; white-space: nowrap; text-align: right; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+th { background: #e8f3ee; }

@@ -1,0 +1,78 @@
+{
+  "protocol": "cq-evaluation-v1",
+  "roster_shots": 4929,
+  "reports": [
+    {
+      "id": "baseline",
+      "model": "本研究方法 E-A1 第 41 轮",
+      "all_shots": {
+        "coverage": {
+          "requested_shots": 4929,
+          "scored_shots": 739,
+          "complete_shots": 739,
+          "eligible_points": 3943977,
+          "scored_points": 536435
+        },
+        "metrics": {
+          "events": {
+            "shots": 143,
+            "before_peak": 111,
+            "early16": 74,
+            "early32": 59,
+            "median_lead_ms": 41.0
+          },
+          "false_shots": 86,
+          "false_by_group": {
+            "low": {
+              "shots": 277,
+              "false_shots": 37
+            },
+            "middle": {
+              "shots": 282,
+              "false_shots": 17
+            },
+            "high": {
+              "shots": 180,
+              "false_shots": 32
+            }
+          }
+        }
+      },
+      "declared_test": {
+        "coverage": {
+          "requested_shots": 739,
+          "scored_shots": 739,
+          "complete_shots": 739,
+          "eligible_points": 536435,
+          "scored_points": 536435
+        },
+        "metrics": {
+          "events": {
+            "shots": 143,
+            "before_peak": 111,
+            "early16": 74,
+            "early32": 59,
+            "median_lead_ms": 41.0
+          },
+          "false_shots": 86,
+          "false_by_group": {
+            "low": {
+              "shots": 277,
+              "false_shots": 37
+            },
+            "middle": {
+              "shots": 282,
+              "false_shots": 17
+            },
+            "high": {
+              "shots": 180,
+              "false_shots": 32
+            }
+          }
+        }
+      }
+    }
+  ],
+  "comparisons": [],
+  "submissions": []
+}
